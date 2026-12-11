@@ -18,16 +18,41 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Extrair zip e achar projeto
+        id: find
+        run: |
+          F=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$F" ]; then
+            Z=$(find . -iname '*.zip' -not -path './.git/*' | head -n 1)
+            echo "Zip encontrado: $Z"
+            if [ -z "$Z" ]; then
+              echo "ERRO: nenhum zip nem settings.gradle no repositorio"
+              exit 1
+            fi
+            mkdir -p _proj
+            unzip -q -o "$Z" -d _proj
+            F=$(find _proj -name settings.gradle | head -n 1)
+          fi
+          if [ -z "$F" ]; then
+            echo "ERRO: settings.gradle nao encontrado dentro do zip"
+            exit 1
+          fi
+          D=$(dirname "$F")
+          echo "Projeto em: $D"
+          ls -la "$D"
+          echo "dir=$D" >> "$GITHUB_OUTPUT"
+
       - name: Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
       - name: Compilar APK debug
+        working-directory: ${{ steps.find.outputs.dir }}
         run: gradle assembleDebug --stacktrace
 
       - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
           name: LarkEQ-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.find.outputs.dir }}/app/build/outputs/apk/debug/*.apk
